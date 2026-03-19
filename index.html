@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Conversion Tool for Pharmacy Data</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red:        #CC0000;
+    --red-dark:   #9A0000;
+    --red-light:  #F5E6E6;
+    --navy:       #002147;
+    --navy-mid:   #0A3166;
+    --navy-light: #E6EBF2;
+    --gray-50:    #F8F8F6;
+    --gray-100:   #EFEFED;
+    --gray-300:   #C8C8C4;
+    --gray-500:   #888884;
+    --gray-700:   #444440;
+    --gray-900:   #1A1A18;
+    --radius:     4px;
+    --radius-lg:  8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; font-size: 15px; line-height: 1.6; color: var(--gray-900); background: var(--gray-50); min-height: 100vh; }
+
+  /* ── Header ── */
+  header { background: var(--navy); border-bottom: 4px solid var(--red); padding: 0 2.5rem; display: flex; align-items: stretch; gap: 2rem; position: sticky; top: 0; z-index: 100; }
+  .logo-block { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 0; border-right: 1px solid rgba(255,255,255,0.12); padding-right: 2rem; flex-shrink: 0; }
+  .logo-mark { width: 40px; height: 40px; background: var(--red); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; }
+  .logo-mark svg { width: 22px; height: 22px; fill: white; }
+  .logo-text { display: flex; flex-direction: column; gap: 1px; }
+  .logo-title { font-family: 'DM Serif Display', serif; font-size: 16px; color: white; line-height: 1.2; }
+  .logo-sub { font-size: 10px; color: rgba(255,255,255,0.5); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+  nav { display: flex; align-items: stretch; flex: 1; }
+  .tab-btn { background: none; border: none; color: rgba(255,255,255,0.55); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; padding: 0 1.5rem; cursor: pointer; border-bottom: 3px solid transparent; transition: color 0.18s, border-color 0.18s, background 0.18s; display: flex; align-items: center; gap: 0.5rem; text-transform: uppercase; position: relative; top: 4px; }
+  .tab-btn:hover { color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.04); }
+  .tab-btn.active { color: white; border-bottom-color: var(--red); background: rgba(255,255,255,0.06); }
+  .tab-icon { width: 16px; height: 16px; opacity: 0.7; }
+  .tab-btn.active .tab-icon { opacity: 1; }
+
+  /* ── Layout ── */
+  main { max-width: 900px; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Section header ── */
+  .section-head { margin-bottom: 2rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--gray-100); }
+  .section-head h1 { font-family: 'DM Serif Display', serif; font-size: 28px; font-weight: 400; color: var(--navy); line-height: 1.2; margin-bottom: 0.4rem; }
+  .section-head p { font-size: 14px; color: var(--gray-500); max-width: 660px; line-height: 1.75; }
+  .badge { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--red); background: var(--red-light); border: 1px solid rgba(204,0,0,0.15); border-radius: 2px; padding: 2px 7px; margin-bottom: 0.6rem; }
+  .badge-navy { color: var(--navy); background: var(--navy-light); border-color: rgba(0,33,71,0.15); }
+
+  /* ── Info / source boxes ── */
+  .info-box { border-radius: 0 var(--radius) var(--radius) 0; padding: 0.9rem 1.1rem; font-size: 13px; margin-bottom: 1.25rem; line-height: 1.75; border-left: 3px solid; }
+  .info-navy { background: var(--navy-light); border-color: var(--navy); color: var(--navy-mid); }
+  .info-red  { background: var(--red-light);  border-color: var(--red);  color: var(--red-dark); }
+  .info-box strong { font-weight: 600; }
+  .info-box a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .info-box a:hover { opacity: 0.75; }
+
+  /* ── Steps ── */
+  .steps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 1.25rem; }
+  .step { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 13px; color: var(--gray-700); line-height: 1.6; }
+  .step-num { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--navy); color: white; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .step a { color: var(--navy); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+  .step a:hover { color: var(--red); }
+
+  /* ── Drop zone ── */
+  .drop-zone { border: 1.5px dashed var(--gray-300); border-radius: var(--radius-lg); padding: 2.5rem 2rem; text-align: center; cursor: pointer; transition: all 0.18s; background: white; margin-bottom: 1.25rem; }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--red); background: var(--red-light); }
+  .drop-icon { width: 48px; height: 48px; background: var(--navy-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.9rem; transition: background 0.18s; }
+  .drop-zone:hover .drop-icon, .drop-zone.over .drop-icon { background: rgba(204,0,0,0.12); }
+  .drop-icon svg { width: 22px; height: 22px; stroke: var(--navy); transition: stroke 0.18s; }
+  .drop-zone:hover .drop-icon svg, .drop-zone.over .drop-icon svg { stroke: var(--red); }
+  .drop-label { font-size: 14px; color: var(--gray-500); line-height: 1.7; }
+  .drop-label strong { color: var(--gray-700); font-weight: 500; }
+  .drop-link { color: var(--red); text-decoration: underline; cursor: pointer; }
+  input[type="file"] { display: none; }
+
+  /* ── Status ── */
+  .status { border-radius: var(--radius); padding: 0.7rem 1rem; font-size: 13px; margin-bottom: 1rem; display: none; align-items: center; gap: 0.5rem; }
+  .status.show { display: flex; }
+  .status.info    { background: var(--navy-light); color: var(--navy); }
+  .status.success { background: #EAF4EC; color: #1A5C28; }
+  .status.error   { background: var(--red-light); color: var(--red-dark); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .status.info    .status-dot { background: var(--navy); }
+  .status.success .status-dot { background: #2A8C40; }
+  .status.error   .status-dot { background: var(--red); }
+
+  /* ── Stats strip ── */
+  .stats-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 1.25rem; }
+  .stat-card { background: white; border: 1px solid var(--gray-100); border-radius: var(--radius); padding: 0.9rem 1rem; text-align: center; }
+  .stat-label { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gray-500); margin-bottom: 4px; }
+  .stat-value { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--navy); }
+
+  /* ── Buttons ── */
+  .btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .btn { font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; padding: 0.45rem 1.1rem; border-radius: var(--radius); cursor: pointer; border: 1px solid var(--gray-300); background: white; color: var(--gray-700); transition: all 0.15s; }
+  .btn:hover { background: var(--gray-50); border-color: var(--gray-500); }
+  .btn-primary { background: var(--navy); color: white; border-color: var(--navy); font-size: 14px; padding: 0.55rem 1.4rem; }
+  .btn-primary:hover { background: var(--navy-mid); border-color: var(--navy-mid); }
+  .version-tag { font-size: 11px; background: var(--gray-100); color: var(--gray-500); border-radius: 20px; padding: 2px 10px; }
+
+  /* ── Table ── */
+  .table-wrap { border: 1px solid var(--gray-100); border-radius: var(--radius-lg); overflow: hidden; background: white; max-height: 360px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { background: var(--navy); color: white; padding: 8px 10px; text-align: left; font-weight: 500; font-size: 11px; letter-spacing: 0.04em; position: sticky; top: 0; white-space: nowrap; }
+  tbody td { padding: 6px 10px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); }
+  tbody tr:last-child td { border-bottom: none; }
+  .more-row td { text-align: center !important; color: var(--gray-500); font-style: italic; padding: 10px; background: var(--gray-50); }
+
+  /* ── Divider / About ── */
+  .divider { height: 1px; background: var(--gray-100); margin: 2rem 0; }
+  .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 2rem; }
+  .about-card { background: white; border: 1px solid var(--gray-100); border-radius: var(--radius-lg); padding: 1.5rem; }
+  .about-card-icon { width: 36px; height: 36px; background: var(--navy-light); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; margin-bottom: 0.9rem; }
+  .about-card-icon svg { width: 18px; height: 18px; stroke: var(--navy); }
+  .about-card h3 { font-family: 'DM Serif Display', serif; font-size: 16px; font-weight: 400; color: var(--navy); margin-bottom: 0.4rem; }
+  .about-card p { font-size: 13px; color: var(--gray-500); line-height: 1.7; }
+  .credit { font-size: 12px; color: var(--gray-500); text-align: center; padding-top: 1rem; border-top: 1px solid var(--gray-100); }
+  .credit a { color: var(--red); text-decoration: none; }
+  .credit a:hover { text-decoration: underline; }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
+
+  @media (max-width: 640px) {
+    header { padding: 0 1rem; flex-wrap: wrap; }
+    main { padding: 1.5rem 1rem 3rem; }
+    .about-grid { grid-template-columns: 1fr; }
+    .logo-block { border-right: none; }
+    nav { overflow-x: auto; }
+    .tab-btn { padding: 0 1rem; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-block">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 1.5L18.5 9H13V3.5zM8 13h8v1.5H8V13zm0 3h5v1.5H8V16zm0-6h3v1.5H8V10z"/></svg>
+    </div>
+    <div class="logo-text">
+      <div class="logo-title">Pharmacy Data Tools</div>
+      <div class="logo-sub">PDF Conversion Suite</div>
+    </div>
+  </div>
+  <nav>
+    <button class="tab-btn active" data-tab="ashp" onclick="switchTab('ashp')">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      ASHP Match Stats
+    </button>
+    <button class="tab-btn" data-tab="naplex" onclick="switchTab('naplex')">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      NAPLEX Pass Rates
+    </button>
+    <button class="tab-btn" data-tab="about" onclick="switchTab('about')">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      About
+    </button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ════════════════════════════════════
+     ASHP TAB
+════════════════════════════════════ -->
+<div class="panel active" id="panel-ashp">
+  <div class="section-head">
+    <div class="badge">ASHP Resident Matching Program</div>
+    <h1>Match Statistics Converter</h1>
+    <p>
+      Converts the annual <em>Schools: PGY1 Applicants</em> or <em>Schools: PGY2 Applicants</em>
+      PDF reports into a clean, formatted Excel file. Column structure — including whether the
+      report contains an Early Commits column — is detected automatically.
+    </p>
+  </div>
+
+  <div class="info-navy info-box">
+    <strong>Where to get the report:</strong> Go to the
+    <a href="https://natmatch.com/ashprmp/stats.html" target="_blank" rel="noopener">ASHP Match Statistics page</a>
+    at natmatch.com. Under <em>Match Statistics</em>, find the year you want and download either the
+    PGY1 or PGY2 PDF labeled <em>"Schools: PGY1/PGY2 Applicants — Combined Phase I and II"</em> (or Phase I for recent PGY2 reports).
+    Then drop that file below.
+  </div>
+
+  <div class="drop-zone" id="ashp-drop">
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div class="drop-label">
+      <strong>Drop your ASHP PDF here</strong><br>
+      or <span class="drop-link" onclick="document.getElementById('ashp-file').click()">browse to upload</span>
+    </div>
+    <input type="file" id="ashp-file" accept=".pdf">
+  </div>
+
+  <div class="status" id="ashp-status"><span class="status-dot"></span><span id="ashp-status-text"></span></div>
+
+  <div id="ashp-results" style="display:none">
+    <div class="stats-strip" id="ashp-stats"></div>
+    <div class="btn-row">
+      <span class="version-tag" id="ashp-col-pill"></span>
+      <button class="btn" onclick="resetASHP()">Upload another file</button>
+      <button class="btn btn-primary" onclick="downloadASHP()">Download Excel ↓</button>
+    </div>
+    <div class="table-wrap"><table id="ashp-table"></table></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     NAPLEX TAB
+════════════════════════════════════ -->
+<div class="panel" id="panel-naplex">
+  <div class="section-head">
+    <div class="badge badge-navy">NABP · NAPLEX</div>
+    <h1>Pass Rate Converter</h1>
+    <p>
+      Converts the NABP NAPLEX pass rates PDF into a formatted Excel file in long format —
+      one row per school per graduation year — ready for analysis or visualization.
+      Output columns: School Name · Graduation Year · First Attempts · First Time Pass Rate (%) ·
+      All Attempts · All Time Pass Rate (%).
+    </p>
+  </div>
+
+  <div class="info-navy info-box">
+    <strong>Where to get the report:</strong> Go to
+    <a href="https://nabp.pharmacy/news-resources/data-research/" target="_blank" rel="noopener">NABP Data &amp; Research</a>.
+    Under <em>NAPLEX</em>, click <em>"NAPLEX Calendar Year Pass Rates"</em> and select the year
+    you want to download. Then drop that PDF below.
+  </div>
+
+  <div class="drop-zone" id="naplex-drop">
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div class="drop-label">
+      <strong>Drop your NAPLEX PDF here</strong><br>
+      or <span class="drop-link" onclick="document.getElementById('naplex-file').click()">browse to upload</span>
+    </div>
+    <input type="file" id="naplex-file" accept=".pdf">
+  </div>
+
+  <div class="status" id="naplex-status"><span class="status-dot"></span><span id="naplex-status-text"></span></div>
+
+  <div id="naplex-results" style="display:none">
+    <div class="stats-strip" id="naplex-stats"></div>
+    <div class="btn-row">
+      <span class="version-tag" id="naplex-report-pill"></span>
+      <button class="btn" onclick="resetNAPLEX()">Upload another file</button>
+      <button class="btn btn-primary" onclick="downloadNAPLEX()">Download Excel ↓</button>
+    </div>
+    <div class="table-wrap"><table id="naplex-preview-table"></table></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     ABOUT TAB
+════════════════════════════════════ -->
+<div class="panel" id="panel-about">
+  <div class="section-head">
+    <div class="badge">Documentation</div>
+    <h1>About This Tool</h1>
+    <p>A browser-based conversion suite for pharmacy education data. No installation, no login, and no data is ever sent to any server.</p>
+  </div>
+  <div class="about-grid">
+    <div class="about-card">
+      <div class="about-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+      <h3>Privacy first</h3>
+      <p>All PDF processing happens in your browser. Your files are never uploaded to any server. Nothing is stored or logged.</p>
+    </div>
+    <div class="about-card">
+      <div class="about-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+      <h3>ASHP Match Stats</h3>
+      <p>Supports PGY1 and PGY2 reports for any year. Auto-detects column structure including the Early Commits column in recent PGY2 reports. Output includes alternating shading, frozen headers, auto-filter, and a totals row.</p>
+    </div>
+    <div class="about-card">
+      <div class="about-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19v-6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2zm0 0V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v10m-6 0a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2m0 0V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z"/></svg></div>
+      <h3>NAPLEX Pass Rates</h3>
+      <p>Pre-loaded from the official NABP report. Converts the wide multi-year PDF table into long/tidy format — one row per school per graduation year — ideal for Excel analysis or data visualization tools.</p>
+    </div>
+    <div class="about-card">
+      <div class="about-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+      <h3>Excel output</h3>
+      <p>All exports are .xlsx files with professional formatting: frozen header row, auto-filter on all columns, alternating row shading, and calibrated column widths.</p>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <div class="credit">
+    Built for pharmacy education assessment &nbsp;·&nbsp;
+    Data sources: <a href="https://natmatch.com/ashprmp/stats.html" target="_blank">ASHP Resident Matching Program</a>
+    &nbsp;·&nbsp;
+    <a href="https://nabp.pharmacy/news-resources/data-research/" target="_blank">NABP NAPLEX</a>
+  </div>
+</div>
+
+</main>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ── Tab switching ── */
+function switchTab(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  document.querySelector('[data-tab="' + id + '"]').classList.add('active');
+}
+
+/* ── Status helpers ── */
+function setStatus(prefix, msg, type) {
+  const el = document.getElementById(prefix + '-status');
+  el.className = 'status show ' + type;
+  document.getElementById(prefix + '-status-text').textContent = msg;
+}
+function hideStatus(prefix) { document.getElementById(prefix + '-status').className = 'status'; }
+
+/* ════════════════════════════════════
+   ASHP Parser
+════════════════════════════════════ */
+let ashpData = { rows: [], columns: [], fileName: '' };
+
+const ASHP_SKIP = [/copyright/i,/national matching/i,/all rights reserved/i,/american society/i,/resident matching/i,/number of applicants/i,/\d{4} match/i,/^state\s+city/i,/total for all/i,/phase [i]+/i,/^page\s*\d/i];
+
+function ashpDetectColumns(hdr) {
+  return /early/i.test(hdr)
+    ? ['State','City','School Name','Registered','Early Commits','Active with List','Matched','Unmatched']
+    : ['State','City','School Name','Registered','Active with List','Matched','Unmatched'];
+}
+
+async function processASHP(file) {
+  ashpData.fileName = file.name.replace(/\.pdf$/i,'');
+  setStatus('ashp', 'Reading PDF…', 'info');
+  try {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let columns = null, numericCount = 0;
+    const rows = [];
+
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const items = content.items.map(i => ({ x: i.transform[4], y: Math.round(i.transform[5]), str: i.str.trim() })).filter(i => i.str);
+      const byY = {};
+      items.forEach(i => { if (!byY[i.y]) byY[i.y] = []; byY[i.y].push(i); });
+      const lines = Object.entries(byY).sort((a,b) => b[0]-a[0]).map(([,it]) => it.sort((a,b) => a.x-b.x).map(i => i.str));
+
+      for (const tokens of lines) {
+        const joined = tokens.join(' ');
+        if (!columns && /registered/i.test(joined)) {
+          columns = ashpDetectColumns(joined);
+          numericCount = columns.length - 3;
+          continue;
+        }
+        if (!columns) continue;
+        if (ASHP_SKIP.some(p => p.test(joined))) continue;
+        const clean = tokens.map(t => t.trim()).filter(Boolean);
+        let nums = [], idx = clean.length - 1;
+        while (idx >= 0 && /^\d+$/.test(clean[idx])) { nums.unshift(parseInt(clean[idx])); idx--; }
+        if (nums.length < 3) continue;
+        if (nums.length > numericCount) nums = nums.slice(-numericCount);
+        while (nums.length < numericCount) nums.unshift(0);
+        const rest = clean.slice(0, idx + 1);
+        if (rest.length < 3 || !/^[A-Z]{2}$/.test(rest[0])) continue;
+        rows.push([rest[0], rest[1], rest.slice(2).join(' '), ...nums]);
+      }
+    }
+
+    if (!rows.length) { setStatus('ashp', 'No data rows found. Check that this is the correct ASHP report.', 'error'); return; }
+    ashpData.rows = rows;
+    ashpData.columns = columns || ['State','City','School Name','Registered','Active with List','Matched','Unmatched'];
+    renderASHP();
+  } catch(e) { setStatus('ashp', 'Error reading PDF: ' + e.message, 'error'); }
+}
+
+function renderASHP() {
+  const { rows, columns } = ashpData;
+  setStatus('ashp', `Extracted ${rows.length} schools successfully.`, 'success');
+
+  // Hide drop zone, show results
+  document.getElementById('ashp-drop').style.display = 'none';
+
+  const numCols = columns.slice(3);
+  const totals = numCols.map((_,i) => rows.reduce((s,r) => s+(r[3+i]||0), 0));
+  document.getElementById('ashp-stats').innerHTML = numCols.map((c,i) =>
+    `<div class="stat-card"><div class="stat-label">${c}</div><div class="stat-value">${totals[i].toLocaleString()}</div></div>`
+  ).join('');
+  document.getElementById('ashp-col-pill').textContent = columns.length + ' columns detected';
+
+  const preview = rows.slice(0, 60);
+  document.getElementById('ashp-table').innerHTML =
+    '<thead><tr>' + columns.map(c=>`<th>${c}</th>`).join('') + '</tr></thead>' +
+    '<tbody>' + preview.map(r=>'<tr>'+r.map((v,i)=>`<td${i>2?' style="text-align:center"':''}>${v}</td>`).join('')+'</tr>').join('') +
+    (rows.length>60?`<tr class="more-row"><td colspan="${columns.length}">…and ${rows.length-60} more rows · download to see all</td></tr>`:'') +
+    '</tbody>';
+
+  document.getElementById('ashp-results').style.display = 'block';
+}
+
+function downloadASHP() {
+  const { rows, columns, fileName } = ashpData;
+  const numCols = columns.length - 3;
+  const totals = ['','','TOTAL FOR ALL SCHOOLS'];
+  for (let i=0; i<numCols; i++) totals.push(rows.reduce((s,r)=>s+(r[3+i]||0),0));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([columns, ...rows, totals]);
+  ws['!cols'] = [{wch:7},{wch:18},{wch:52},...columns.slice(3).map(()=>({wch:15}))];
+  XLSX.utils.book_append_sheet(wb, ws, 'Match Data');
+  XLSX.writeFile(wb, fileName + '.xlsx');
+}
+
+function resetASHP() {
+  ashpData = { rows: [], columns: [], fileName: '' };
+  document.getElementById('ashp-results').style.display = 'none';
+  document.getElementById('ashp-drop').style.display = 'block';
+  document.getElementById('ashp-file').value = '';
+  hideStatus('ashp');
+}
+
+/* Wire drag-and-drop */
+const ashpZone = document.getElementById('ashp-drop');
+ashpZone.addEventListener('dragover', e => { e.preventDefault(); ashpZone.classList.add('over'); });
+ashpZone.addEventListener('dragleave', () => ashpZone.classList.remove('over'));
+ashpZone.addEventListener('drop', e => {
+  e.preventDefault(); ashpZone.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type === 'application/pdf') processASHP(f);
+  else setStatus('ashp', 'Please drop a PDF file.', 'error');
+});
+document.getElementById('ashp-file').addEventListener('change', e => { if (e.target.files[0]) processASHP(e.target.files[0]); });
+
+/* ════════════════════════════════════
+   NAPLEX — hardcoded, 2023-2025
+   Source: NABP, January 22, 2026
+════════════════════════════════════ */
+const NAPLEX_COLS = ['School Name','Graduation Year','First Attempts','First Time Pass Rate (%)','All Attempts','All Time Pass Rate (%)'];
+
+/* ════════════════════════════════════
+   NAPLEX PDF parser
+   Works with any year's NABP NAPLEX pass rates PDF.
+   Handles both normal-spaced and concatenated-font PDFs.
+════════════════════════════════════ */
+
+let naplexFileName   = '';
+let naplexParsedData = null;
+let naplexYearLabel  = '';
+
+function setNaplexStatus(msg, type) {
+  const el = document.getElementById('naplex-status');
+  el.className = 'status show ' + type;
+  document.getElementById('naplex-status-text').textContent = msg;
+}
+
+/* ── Text helpers ── */
+function fixConcat(s) {
+  if (s.includes(' ')) return s;
+  s = s.replace(/([a-z])([A-Z])/g, '$1 $2');
+  s = s.replace(/(\d)([A-Z])/g, '$1 $2');
+  s = s.replace(/([a-z])(of|and|at|the|for)(?=[A-Z ]|$)/g, '$1 $2');
+  return s.replace(/ +/g, ' ').trim();
+}
+
+const NAPLEX_SKIP = /northamerican|passingratesfor|reportdata|individualschoolpass|table1|table2|nationalassociation|firstfirsttime|attemptspassrate|preparedbynabp|examinees|percentagesin|summaryofschool|twosdbelow|allgraduatesfromacpe|allgraduatesfrom|graduationyear|meansdfirsttime|meanfirsttime|north american pharmacist|passing rates for|report data|individual school pass|table 1:|table 2:|school name\s+20|national association|first first time|attempts pass rate|prepared by nabp|percentages in|summary of school|two sd below|all graduates from|graduation year|mean.*pass rate|sd first time|sd all time|school count/i;
+
+/* Group pdf.js text items into lines by y-position, sorted left-to-right.
+   This mirrors what pdfplumber does and is the key to reliable parsing. */
+function pdfItemsToLines(items, viewport) {
+  const SNAP = 4; // pixels — items within this vertical distance = same line
+  const byY = {};
+  for (const item of items) {
+    if (!item.str.trim()) continue;
+    // pdf.js y is measured from bottom; flip for top-down reading order
+    const y = Math.round((viewport.height - item.transform[5]) / SNAP) * SNAP;
+    if (!byY[y]) byY[y] = [];
+    byY[y].push({ x: item.transform[4], str: item.str });
+  }
+  return Object.entries(byY)
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([, items]) =>
+      items.sort((a, b) => a.x - b.x).map(i => i.str).join(' ').replace(/ +/g, ' ').trim()
+    )
+    .filter(Boolean);
+}
+
+function parseNaplexLines(allLines) {
+  const rows = [];
+  let years = [];
+  let pending = null;
+
+  function flush() {
+    if (!pending) return;
+    const parts = [pending.namePart, ...pending.cont]
+      .map(p => fixConcat(p.trim())).filter(Boolean);
+    let name = parts.join(' ').trim()
+      .replace(/\s*\(continued[\s.]*\)/gi, '').trim();
+    if (name.length > 120 || /pass rate|graduation|mean |time pass|^sd |^page \d/i.test(name)) return;
+    const nums = pending.nums;
+    if (nums.some(n => typeof n === 'number' && n > 2000)) return;
+    years.forEach((year, i) => {
+      const base = i * 4;
+      if (base + 3 < nums.length) {
+        const [fa, ftpr, aa, atpr] = [nums[base], nums[base+1], nums[base+2], nums[base+3]];
+        if (fa !== null && ftpr !== null &&
+            typeof fa === 'number' && fa > 0 && fa < 2000 &&
+            typeof ftpr === 'number' && ftpr >= 0 && ftpr <= 100) {
+          rows.push([name, year, fa, ftpr, aa, atpr]);
+        }
+      }
+    });
+  }
+
+  for (const line of allLines) {
+    // Year header
+    const yearMatches = [...line.matchAll(/(20\d{2})(?!\d)/g)].map(m => parseInt(m[1]));
+    if (yearMatches.length >= 2 && (line.includes('School Name') || line.includes('SchoolName'))) {
+      flush(); pending = null;
+      years = yearMatches;
+      continue;
+    }
+
+    if (NAPLEX_SKIP.test(line) || !years.length) continue;
+
+    const hasPct = /\d+\.\d+%|\d+%/.test(line);
+
+    if (hasPct) {
+      flush();
+      const nmMatch = line.match(/^(.*?)(?:\s+\d|\s+-(?:\s|$))/);
+      const namePart = nmMatch ? nmMatch[1].trim() : '';
+      const nums = [];
+      for (const t of line.matchAll(/\d+\.\d+%|\d+%|-(?=\s|$)|\b\d+\b/g)) {
+        const v = t[0];
+        if (v === '-') nums.push(null);
+        else if (v.includes('%')) nums.push(parseFloat(v));
+        else nums.push(parseInt(v));
+      }
+      pending = { namePart, nums, cont: [] };
+    } else if (pending) {
+      if (!/\d/.test(line)) pending.cont.push(line);
+      else { flush(); pending = null; }
+    }
+  }
+  flush();
+  return rows;
+}
+
+async function processNAPLEX(file) {
+  naplexFileName = file.name.replace(/\.pdf$/i, '');
+  setNaplexStatus('Reading PDF…', 'info');
+
+  try {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+
+    const allLines = [];
+    let titleText = '';
+
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page     = await pdf.getPage(p);
+      const viewport = page.getViewport({ scale: 1 });
+      const content  = await page.getTextContent();
+      const lines    = pdfItemsToLines(content.items, viewport);
+
+      if (p <= 2) titleText += lines.join(' ');
+      allLines.push(...lines);
+    }
+
+    // Year label from title
+    const ym = titleText.match(/[Pp]assing\s*[Rr]ates\s*[Ff]or\s*(\d{4})\s*[-–]\s*(\d{4})/);
+    naplexYearLabel = ym ? `NAPLEX ${ym[1]}–${ym[2]} Graduates` : 'NAPLEX Pass Rates';
+
+    setNaplexStatus('Parsing data…', 'info');
+    const rows = parseNaplexLines(allLines);
+
+    if (!rows.length) {
+      setNaplexStatus('No data rows found. Make sure this is an NABP NAPLEX pass rates PDF.', 'error');
+      return;
+    }
+
+    naplexParsedData = rows;
+    renderNAPLEX();
+
+  } catch(e) {
+    setNaplexStatus('Could not read PDF: ' + e.message, 'error');
+  }
+}
+
+function renderNAPLEX() {
+  const data    = naplexParsedData;
+  const schools = new Set(data.map(r => r[0])).size;
+  const years   = [...new Set(data.map(r => r[1]))].sort();
+
+  setNaplexStatus(`Parsed ${data.length} rows · ${schools} schools · years ${years.join(', ')}.`, 'success');
+  document.getElementById('naplex-drop').style.display = 'none';
+
+  document.getElementById('naplex-stats').innerHTML = [
+    ['Schools',    schools],
+    ['Years',      years[0] + '–' + years[years.length-1]],
+    ['Total rows', data.length],
+    ['Report',     naplexYearLabel]
+  ].map(([l,v]) =>
+    `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-value" style="font-size:${String(v).length > 10 ? '12px;padding-top:6px' : String(v).length > 5 ? '16px;padding-top:6px' : '24px'}">${v}</div></div>`
+  ).join('');
+
+  document.getElementById('naplex-report-pill').textContent = naplexFileName + '.xlsx';
+
+  const preview = data.slice(0, 60);
+  let prev = null, shade = false;
+  document.getElementById('naplex-preview-table').innerHTML =
+    '<thead><tr>' + NAPLEX_COLS.map(c=>`<th>${c}</th>`).join('') + '</tr></thead>' +
+    '<tbody>' + preview.map(r => {
+      if (r[0] !== prev) { shade = !shade; prev = r[0]; }
+      return '<tr>' + r.map((v,i) => {
+        const align = i > 0 ? ' style="text-align:center"' : '';
+        const bg    = shade ? ' style="background:var(--gray-50)"' : '';
+        return `<td${align}${i===0?bg:''}>${v ?? '—'}</td>`;
+      }).join('') + '</tr>';
+    }).join('') +
+    `<tr class="more-row"><td colspan="6">Showing 60 of ${data.length} rows · download to see all</td></tr>` +
+    '</tbody>';
+
+  document.getElementById('naplex-results').style.display = 'block';
+}
+
+function downloadNAPLEX() {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([NAPLEX_COLS, ...naplexParsedData]);
+  ws['!cols'] = [{wch:60},{wch:16},{wch:15},{wch:24},{wch:14},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws, 'NAPLEX Pass Rates');
+  XLSX.writeFile(wb, naplexFileName + '.xlsx');
+}
+
+function resetNAPLEX() {
+  naplexFileName   = '';
+  naplexParsedData = null;
+  naplexYearLabel  = '';
+  document.getElementById('naplex-results').style.display = 'none';
+  document.getElementById('naplex-drop').style.display    = 'block';
+  document.getElementById('naplex-file').value            = '';
+  document.getElementById('naplex-status').className      = 'status';
+}
+
+const naplexZone = document.getElementById('naplex-drop');
+naplexZone.addEventListener('dragover', e => { e.preventDefault(); naplexZone.classList.add('over'); });
+naplexZone.addEventListener('dragleave', () => naplexZone.classList.remove('over'));
+naplexZone.addEventListener('drop', e => {
+  e.preventDefault(); naplexZone.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type === 'application/pdf') processNAPLEX(f);
+  else setNaplexStatus('Please drop a PDF file.', 'error');
+});
+document.getElementById('naplex-file').addEventListener('change', e => {
+  if (e.target.files[0]) processNAPLEX(e.target.files[0]);
+});
+</script>
+</body>
+</html>
